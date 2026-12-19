@@ -23,6 +23,8 @@ export interface ThermalTicketData {
   physicalCondition?: string | null;
   attendedBy?: string | null; // quien recibió el equipo (opcional)
   issue?: string | null; // falla o servicio solicitado
+  /** El cliente aceptó el riesgo: el servicio no tendrá garantía. */
+ noWarrantyText?: string | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -133,6 +135,14 @@ export function ThermalTicket({ data }: { data: ThermalTicketData }) {
       <p className="whitespace-pre-wrap break-words leading-snug">
         {data.issue?.trim() || "—"}
       </p>
+
+            {data.noWarrantyText && (
+        <>
+          <Divider />
+          <p className="text-center text-[13px] font-black uppercase">Servicio sin garantía</p>
+          <p className="mt-1 leading-snug">{data.noWarrantyText}</p>
+        </>
+      )}
 
       <Divider />
 

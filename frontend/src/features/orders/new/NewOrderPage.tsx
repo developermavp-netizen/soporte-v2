@@ -17,7 +17,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { getErrorMessage } from "@/lib/errors"
-import { SERVICE_TYPES, buildTechnicalNotes } from "../../orders/serviceTypes"
+import {
+  SERVICE_TYPES,
+  WARRANTY_OPTIONS,
+  buildTechnicalNotes,
+  type WarrantyMode,
+} from "../../orders/serviceTypes"
+import WarrantySelector from "../../orders/components/WarrantySelector"
 import {
   createOrder,
   fetchBrands,
@@ -50,8 +56,14 @@ const emptyDevice = {
   notes: "",
 }
 
-const emptyService = { typeId: 1, issue: "", cost: "", notes: "" }
-
+const emptyService = {
+  typeId: 1,
+  issue: "",
+  cost: "",
+  notes: "",
+  warrantyMode: "full" as WarrantyMode,
+  warrantyOther: "",
+}
 const normalize = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
 
@@ -133,11 +145,8 @@ export default function NewOrderPage() {
       if (!device.brand_id) return "Selecciona la marca"
       if (!device.model.trim()) return "Escribe el modelo del equipo"
     }
-    if (s === 2) {
-      if (!service.issue.trim()) return "Describe la falla reportada"
-      if (service.cost.trim() && !(Number(service.cost) >= 0))
-        return "El costo estimado no es válido"
-    }
+         if (service.warrantyMode === "other" && !service.warrantyOther.trim())
+        return "Escribe el motivo por el que no lleva garantía"
     return null
   }
 
@@ -166,8 +175,10 @@ export default function NewOrderPage() {
         customer_id: customer!.id,
         device_id: saved.id,
         issue_reported: service.issue.trim(),
-        technical_notes: buildTechnicalNotes(service.typeId, service.notes),
-        ...(service.cost.trim() ? { estimated_cost: Number(service.cost) } : {}),
+                technical_notes: buildTechnicalNotes(service.typeId, service.notes, {
+          mode: service.warrantyMode,
+          other: service.warrantyOther,
+        }),
       })
     },
     onSuccess: (orderId) => {
@@ -185,7 +196,7 @@ export default function NewOrderPage() {
     submit.mutate()
   }
 
-  const serviceName = SERVICE_TYPES.find((t) => t.id === service.typeId)?.name
+//  const serviceName = SERVICE_TYPES.find((t) => t.id === service.typeId)?.name
   const brandName = brandsQuery.data?.find((b) => b.id === Number(device.brand_id))?.name
 
   return (
@@ -539,7 +550,13 @@ export default function NewOrderPage() {
                     className={cn(fieldClass, "resize-none py-3")}
                   />
                 </div>
-
+                <WarrantySelector
+                  mode={service.warrantyMode}
+                  other={service.warrantyOther}
+                  onChange={(w) =>
+                    setService((s) => ({ ...s, warrantyMode: w.mode, warrantyOther: w.other }))
+                  }
+                />
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
                   <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">
                     Confirmación
@@ -551,8 +568,12 @@ export default function NewOrderPage() {
                       label="Tipo"
                       value={[selectedType?.name, brandName].filter(Boolean).join(" · ") || "—"}
                     />
-                    <Summary label="Servicio" value={serviceName ?? "—"} />
-                  </div>
+                    <Summary
+                      label="Garantía"
+                      value={
+                        WARRANTY_OPTIONS.find((o) => o.mode === service.warrantyMode)?.label ?? "—"
+                      }
+                    />                  </div>
                 </div>
               </div>
             )}

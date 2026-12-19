@@ -1,5 +1,7 @@
 import { parseServiceType } from "../features/orders/serviceTypes"
-import { WARRANTY_DAYS } from "./deliveryTerms"
+import { WARRANTY_DAYS, type NoWarrantyReason } from "./deliveryTerms"
+
+export type { NoWarrantyReason }
 
 /** Forma mínima de la orden que necesita el comprobante de entrega. */
 export interface DeliverySource {
@@ -55,6 +57,8 @@ export interface DeliveryTicketData {
   components: { description: string; cost: number }[]
   totalPaid: number
   paymentMethods: string
+  /** Entrega sin reparar: no se cobró nada. */
+  noCharge: boolean
   delivery: {
     receivedBy?: string | null
     relationship?: string | null
@@ -63,6 +67,10 @@ export interface DeliveryTicketData {
     deliveredAt?: string | null
   }
   warrantyUntil: Date | null
+  /** null = con garantía. */
+  noWarrantyReason: NoWarrantyReason | null
+  /** Texto libre cuando el motivo es "otro". */
+  noWarrantyNote: string | null
 }
 
 const num = (v: unknown) => Number(v) || 0
@@ -86,9 +94,28 @@ export function buildDeliveryData(order: DeliverySource): DeliveryTicketData {
   const d = order.device
   const delivery = order.deliveries?.[0]
   const payments = order.payments ?? []
+  const totalPaid = payments.reduce((sum, p) => sum + num(p.amount), 0)
+  const parsed = parseServiceType(order.technical_notes)
+
+  // Sin cobro: total en $0 o pago registrado como "Sin cobro" (botón "Entregar sin reparar")
+  const noCharge =
+    !!delivery &&
+    (totalPaid === 0 ||
+      payments.some((p) => (p.payment_method ?? "").trim().toLowerCase() === "sin cobro"))
+
+  const fromOrder: NoWarrantyReason | null =
+    parsed.warranty.mode === "risk"
+      ? "accepted_risk"
+      : parsed.warranty.mode === "electrical"
+        ? "electrical"
+        : parsed.warranty.mode === "other"
+          ? "other"
+          : null
+
+  const noWarrantyReason: NoWarrantyReason | null = noCharge ? "no_charge" : fromOrder
 
   let warrantyUntil: Date | null = null
-  if (delivery?.delivered_at) {
+  if (delivery?.delivered_at && !noWarrantyReason) {
     warrantyUntil = new Date(delivery.delivered_at)
     warrantyUntil.setDate(warrantyUntil.getDate() + WARRANTY_DAYS)
   }
@@ -107,7 +134,7 @@ export function buildDeliveryData(order: DeliverySource): DeliveryTicketData {
       serialNumber: d?.serial_number,
       accessories: d?.accessories,
     },
-    serviceType: parseServiceType(order.technical_notes).type?.name ?? null,
+    serviceType: parsed.type?.name ?? null,
     diagnosis: order.diagnosis,
     solution: order.solution,
     components: (order.repairs ?? []).map((r) => {
@@ -117,8 +144,9 @@ export function buildDeliveryData(order: DeliverySource): DeliveryTicketData {
         cost: num(r.cost),
       }
     }),
-    totalPaid: payments.reduce((sum, p) => sum + num(p.amount), 0),
+    totalPaid,
     paymentMethods: [...new Set(payments.map((p) => p.payment_method).filter(Boolean))].join(", "),
+    noCharge,
     delivery: {
       receivedBy: delivery?.received_by,
       relationship: delivery?.relationship,
@@ -127,5 +155,7 @@ export function buildDeliveryData(order: DeliverySource): DeliveryTicketData {
       deliveredAt: delivery?.delivered_at,
     },
     warrantyUntil,
+    noWarrantyReason,
+    noWarrantyNote: parsed.warranty.mode === "other" ? parsed.warranty.other : null,
   }
 }

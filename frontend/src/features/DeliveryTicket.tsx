@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { money } from "@/lib/format"
-import { DELIVERY_TERMS, WARRANTY_DAYS } from "./deliveryTerms"
+import { WARRANTY_DAYS, describeNoWarranty, getDeliveryTerms } from "./deliveryTerms"
 import { fmtDateTime, fmtDay, type DeliveryTicketData } from "./deliveryData"
 
 function Title({ children }: { children: ReactNode }) {
@@ -37,6 +37,16 @@ export function DeliveryTicket({
 }) {
   const { device, delivery } = data
   const hasDelivery = delivery.receivedBy || delivery.deliveredAt || delivery.notes
+    const terms = getDeliveryTerms(data.noWarrantyReason, data.noWarrantyNote)
+  const noWarranty = data.noWarrantyReason
+    ? describeNoWarranty(data.noWarrantyReason, data.noWarrantyNote)
+    : null
+
+  const warrantyText = noWarranty
+    ? `${noWarranty.title} · ${noWarranty.reason}`
+    : data.warrantyUntil
+      ? `${WARRANTY_DAYS} días · vence ${fmtDay(data.warrantyUntil)}`
+      : `${WARRANTY_DAYS} días naturales`
 
   return (
     <div className="mx-auto w-full max-w-[820px] bg-white font-[Arial,Helvetica,sans-serif] text-black">
@@ -88,6 +98,13 @@ export function DeliveryTicket({
         </section>
       )}
 
+            {noWarranty && (
+        <section className="mt-4 break-inside-avoid rounded-lg border-2 border-black px-4 py-2.5">
+          <p className="text-[12px] font-black uppercase tracking-[0.12em]">{noWarranty.title}</p>
+          <p className="mt-0.5 text-[11.5px]">{noWarranty.detail}</p>
+        </section>
+      )}
+
       {data.diagnosis?.trim() && (
         <section className="mt-4 break-inside-avoid">
           <Title>Diagnóstico</Title>
@@ -97,12 +114,12 @@ export function DeliveryTicket({
 
       {data.solution?.trim() && (
         <section className="mt-4 break-inside-avoid">
-          <Title>Solución aplicada</Title>
+          <Title>{data.noWarrantyReason === "no_charge" ? "Resultado del servicio" : "Solución aplicada"}</Title>
           <TextBox>{data.solution}</TextBox>
         </section>
       )}
 
-      {data.components.length > 0 && (
+           {data.components.length > 0 && !data.noCharge && (
         <section className="mt-4 break-inside-avoid">
           <Title>Componentes utilizados</Title>
           <table className="mt-1.5 w-full text-[12px]">
@@ -125,15 +142,25 @@ export function DeliveryTicket({
       )}
 
       {/* Pago */}
+          {/* Pago */}
       <section className="mt-4 break-inside-avoid">
         <Title>Resumen de pago</Title>
-        <div className="mt-1.5 flex items-center justify-between rounded-lg border border-slate-300 px-4 py-3">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-wide">Total pagado</p>
-            <p className="text-[11px] text-slate-500">{data.paymentMethods || "—"}</p>
+        {data.noCharge ? (
+          <div className="mt-1.5 rounded-lg border border-slate-300 px-4 py-3">
+            <p className="text-[18px] font-black uppercase tracking-wide">Sin cobro</p>
+            <p className="text-[11px] text-slate-500">
+              No se realizó ningún cargo por esta entrega.
+            </p>
           </div>
-          <p className="text-[28px] font-black">{money(data.totalPaid)}</p>
-        </div>
+        ) : (
+          <div className="mt-1.5 flex items-center justify-between rounded-lg border border-slate-300 px-4 py-3">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-wide">Total pagado</p>
+              <p className="text-[11px] text-slate-500">{data.paymentMethods || "—"}</p>
+            </div>
+            <p className="text-[28px] font-black">{money(data.totalPaid)}</p>
+          </div>
+        )}
       </section>
 
       {/* Entrega */}
@@ -151,14 +178,7 @@ export function DeliveryTicket({
                 label="Fecha de entrega"
                 value={delivery.deliveredAt ? fmtDateTime(delivery.deliveredAt) : null}
               />
-              <Pair
-                label="Garantía"
-                value={
-                  data.warrantyUntil
-                    ? `${WARRANTY_DAYS} días · vence ${fmtDay(data.warrantyUntil)}`
-                    : `${WARRANTY_DAYS} días naturales`
-                }
-              />
+              <Pair label="Garantía" value={warrantyText} />
               <Pair label="Notas" value={delivery.notes} />
             </div>
           </div>
@@ -173,7 +193,7 @@ export function DeliveryTicket({
           Términos de entrega
         </h3>
         <ol className="space-y-0.5 text-[10.5px] leading-snug">
-          {DELIVERY_TERMS.map((t, i) => (
+          {terms.map((t, i) => (
             <li key={i} className="grid grid-cols-[16px_1fr]">
               <span>{i + 1}.</span>
               <span>{t}</span>

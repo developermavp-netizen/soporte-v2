@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils"
 import { updateCustomer, updateDevice, updateOrder } from "../actions"
 import { SERVICE_TYPES, buildTechnicalNotes, parseServiceType } from "../../orders/serviceTypes"
 import { fieldClass, labelClass } from "./formStyles"
-
+import WarrantySelector from "./WarrantySelector"
 export interface EditableOrder {
   id: number
   folio: string
@@ -63,6 +63,8 @@ function buildInitial(order: EditableOrder) {
     device_notes: d?.notes ?? "",
     issue_reported: order.issue_reported ?? "",
     typeId: parsed.type?.id ?? 0,
+    warrantyMode: parsed.warranty.mode,
+    warrantyOther: parsed.warranty.other,
     technical_notes: parsed.notes,
     assigned_to: order.assigned_to ?? "",
   }
@@ -184,9 +186,12 @@ export default function EditOrderDialog({
         })
       }
 
-      if (changed(["issue_reported", "typeId", "technical_notes", "assigned_to"])) {
+         if (changed(["issue_reported", "typeId", "warrantyMode", "warrantyOther", "technical_notes", "assigned_to"])) {
         const notes = form.typeId
-          ? buildTechnicalNotes(form.typeId, form.technical_notes)
+          ? buildTechnicalNotes(form.typeId, form.technical_notes, {
+              mode: form.warrantyMode,
+              other: form.warrantyOther,
+            })
           : form.technical_notes.trim()
         await updateOrder(order.id, {
           issue_reported: form.issue_reported.trim(),
@@ -221,7 +226,8 @@ export default function EditOrderDialog({
 
     const anyChange = (Object.keys(form) as (keyof FormState)[]).some((k) => form[k] !== initial[k])
     if (!anyChange) return onClose()
-
+    if (form.warrantyMode === "other" && !form.warrantyOther.trim())
+      return toast.error("Escribe el motivo por el que no lleva garantía")
     mutation.mutate()
   }
 
@@ -276,7 +282,14 @@ export default function EditOrderDialog({
               <label className={labelClass}>Tipo de servicio</label>
               <select
                 value={form.typeId}
-                onChange={(e) => set("typeId", Number(e.target.value))}
+                onChange={(e) => {
+                  const id = Number(e.target.value)
+                               setForm((f) => ({
+                    ...f,
+                    typeId: id,
+                    warrantyMode: id === 0 ? "full" : f.warrantyMode,
+                  }))
+                }}
                 className={cn(fieldClass, "h-10")}
               >
                 <option value={0}>Sin tipo</option>
@@ -287,6 +300,14 @@ export default function EditOrderDialog({
                 ))}
               </select>
             </div>
+
+                        <WarrantySelector
+              mode={form.warrantyMode}
+              other={form.warrantyOther}
+              disabled={form.typeId === 0}
+              onChange={(w) => setForm((f) => ({ ...f, warrantyMode: w.mode, warrantyOther: w.other }))}
+            />
+
             <AreaField
               label="Descripción"
               required

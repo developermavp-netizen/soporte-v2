@@ -43,7 +43,7 @@ import { PrintTicketButton, type ReceptionTicketData } from "../ReceptionTicket"
 import { PrintThermalTicketButton, type ThermalTicketData } from "../ThermalTicket"
 import type { DeliverySource } from "../deliveryData"
 import ServiceSummary from "./components/ServiceSummary"
-
+import { warrantyNotice } from "../deliveryTerms"
 /** Si es false, VENTAS no ve costo de reparación ni ganancia (solo lo pagado). */
 const SALES_SEES_PROFIT = true
 
@@ -188,7 +188,10 @@ export default function OrderDetailPage() {
   const repairs = (order.repairs ?? []) as unknown as RepairItem[]
 
   // El tipo de servicio vive como primera línea de technical_notes
-  const serviceType = parseServiceType(order.technical_notes).type
+  const parsedService = parseServiceType(order.technical_notes)
+  const serviceType = parsedService.type
+  const noWarranty = parsedService.noWarranty
+  const noWarrantyText = warrantyNotice(parsedService.warranty)
 
   // Datos para el ticket de recepción (carta)
   const ticketData: ReceptionTicketData = {
@@ -210,6 +213,7 @@ export default function OrderDetailPage() {
     physicalCondition: device?.physical_condition,
     serviceType: serviceType?.name ?? null,
     serviceDescription: order.issue_reported,
+        noWarrantyText,
   }
 
   // Datos para el ticket térmico (comprobante para el cliente)
@@ -230,6 +234,7 @@ export default function OrderDetailPage() {
     attendedBy: order.created_by,
     // El ticket térmico no tiene campo de tipo: se antepone a la falla.
     issue: serviceType ? `${serviceType.name}: ${order.issue_reported}` : order.issue_reported,
+           noWarrantyText,
   }
 
   const actionBtn =
@@ -287,6 +292,11 @@ export default function OrderDetailPage() {
               Orden de servicio · #{order.id}
             </p>
             <h2 className="mt-0.5 truncate text-3xl font-bold sm:text-4xl">{order.folio}</h2>
+                        {noWarranty && (
+              <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-200 ring-1 ring-amber-300/40">
+                Sin garantía
+              </span>
+            )}
             <p className="mt-1 flex items-center gap-1.5 text-xs text-sky-100/70">
               <Clock className="size-3.5" />
               {dateTime(order.created_at)}

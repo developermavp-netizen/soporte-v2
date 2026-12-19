@@ -25,7 +25,8 @@ export interface ReceptionTicketData {
   physicalCondition?: string | null;
   serviceType?: string | null; // "Instalación de software"
   serviceDescription?: string | null;
-}
+  /** El cliente aceptó el riesgo: el servicio no tendrá garantía. */
+  noWarrantyText?: string | null;}
 
 /* ------------------------------------------------------------------ */
 /* Constantes                                                          */
@@ -263,6 +264,22 @@ export function ReceptionTicket({
           </div>
         </div>
       </section>
+
+      {/* Aviso: servicio sin garantía */}
+            {data.noWarrantyText && (
+        <section
+          className="mt-5 break-inside-avoid rounded-lg border-2 px-4 py-3"
+          style={{ borderColor: BLUE }}
+        >
+          <p
+            className="text-[13px] font-black uppercase tracking-[0.12em]"
+            style={{ color: BLUE }}
+          >
+            Servicio sin garantía
+          </p>
+          <p className="mt-1 text-[12px] text-black">{data.noWarrantyText}</p>
+        </section>
+      )}
 
       {/* Términos */}
       <section className="mt-5 break-inside-avoid">

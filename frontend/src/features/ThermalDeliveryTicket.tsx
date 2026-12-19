@@ -1,6 +1,6 @@
 import { money } from "@/lib/format"
 import { BRANCH, PRIVACY_NOTICE } from "./ticketConfig"
-import { DELIVERY_TERMS, WARRANTY_DAYS } from "./deliveryTerms"
+import { WARRANTY_DAYS, describeNoWarranty, getDeliveryTerms } from "./deliveryTerms"
 import { fmtDateTime, fmtDay, type DeliveryTicketData } from "./deliveryData"
 
 // Ancho imprimible típico en papel térmico de 80 mm
@@ -23,7 +23,10 @@ function Line({ label, value }: { label: string; value?: string | null }) {
 export function ThermalDeliveryTicket({ data }: { data: DeliveryTicketData }) {
   const { device, delivery } = data
   const deviceName = [device.type, device.brand, device.model].filter(Boolean).join(" ")
-
+  const terms = getDeliveryTerms(data.noWarrantyReason, data.noWarrantyNote)
+  const noWarranty = data.noWarrantyReason
+    ? describeNoWarranty(data.noWarrantyReason, data.noWarrantyNote)
+    : null
   return (
     <div
       className="bg-white text-black"
@@ -76,33 +79,51 @@ export function ThermalDeliveryTicket({ data }: { data: DeliveryTicketData }) {
       {data.solution?.trim() && (
         <>
           <Divider />
-          <p className="font-bold uppercase">Solución aplicada</p>
+          <p className="font-bold uppercase">
+            {data.noWarrantyReason === "no_charge" ? "Resultado del servicio" : "Solución aplicada"}
+          </p>
           <p className="whitespace-pre-wrap break-words leading-snug">{data.solution}</p>
         </>
       )}
 
       <Divider />
-
-      <div className="flex items-baseline justify-between">
-        <p className="font-bold uppercase">Total pagado</p>
-        <p className="text-[17px] font-black">{money(data.totalPaid)}</p>
-      </div>
+      {data.noCharge ? (
+        <>
+          <p className="font-bold uppercase">Pago</p>
+          <p className="text-[17px] font-black uppercase">Sin cobro</p>
+          <p className="leading-snug">No se realizó ningún cargo por esta entrega.</p>
+        </>
+      ) : (
+        <>
+          <div className="flex items-baseline justify-between">
+            <p className="font-bold uppercase">Total pagado</p>
+            <p className="text-[17px] font-black">{money(data.totalPaid)}</p>
+          </div>
+          <Line label="Método" value={data.paymentMethods} />
+        </>
+      )}
       <Line label="Método" value={data.paymentMethods} />
 
       <Divider />
 
       <p className="font-bold uppercase">Garantía</p>
-      <p className="leading-snug">
-        {WARRANTY_DAYS} días naturales
-        {data.warrantyUntil ? `. Vence: ${fmtDay(data.warrantyUntil)}` : ""}
-      </p>
+           {noWarranty ? (
+        <p className="leading-snug">
+          <span className="font-black">{noWarranty.title}.</span> {noWarranty.detail}
+        </p>
+      ) : (
+        <p className="leading-snug">
+          {WARRANTY_DAYS} días naturales
+          {data.warrantyUntil ? `. Vence: ${fmtDay(data.warrantyUntil)}` : ""}
+        </p>
+      )}
       <Line label="Recibió" value={delivery.receivedBy} />
 
       <Divider />
 
       <p className="font-bold uppercase">Condiciones</p>
       <ol className="mt-1 space-y-1 text-[11px] leading-snug">
-        {DELIVERY_TERMS.map((t, i) => (
+        {terms.map((t, i) => (
           <li key={i} className="grid grid-cols-[14px_1fr]">
             <span>{i + 1}.</span>
             <span className="break-words">{t}</span>
